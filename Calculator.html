@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --page:#E6EAF2; --body:#2E3A59; --lcd:#CBD8C3; --lcd-ink:#1D2A22; --lcd-dim:#5E6E60;
+  --key:#F4F2EE; --key-ink:#22283A; --key-edge:#BDB9B0;
+  --fn:#B7C0D8; --fn-edge:#8D98B8; --op:#5B7DB1; --op-edge:#3D5A88; --eq:#E8765A; --eq-edge:#B8553C;
+  --hint:#5A6482;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --page:#12151F; --body:#232C45; --lcd:#A9BBA3; --lcd-ink:#16221A; --lcd-dim:#4B5B4E;
+    --key:#3A4565; --key-ink:#EDEFF6; --key-edge:#1A2034;
+    --fn:#56648A; --fn-edge:#2F3957; --op:#6E92CC; --op-edge:#3F6199; --eq:#EE8567; --eq-edge:#B55A40;
+    --hint:#98A2C0;
+  }
+}
+:root[data-theme="dark"]{
+  --page:#12151F; --body:#232C45; --lcd:#A9BBA3; --lcd-ink:#16221A; --lcd-dim:#4B5B4E;
+  --key:#3A4565; --key-ink:#EDEFF6; --key-edge:#1A2034;
+  --fn:#56648A; --fn-edge:#2F3957; --op:#6E92CC; --op-edge:#3F6199; --eq:#EE8567; --eq-edge:#B55A40;
+  --hint:#98A2C0;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{
+  margin:0; min-height:100vh; background:var(--page); color:var(--hint);
+  font-family:"Sora",system-ui,-apple-system,"Segoe UI",sans-serif;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px 16px;
+}
+.calc{width:100%; max-width:360px; background:var(--body); border-radius:28px; padding:20px; box-shadow:0 18px 40px rgba(20,28,50,.28)}
+.screen{
+  background:var(--lcd); color:var(--lcd-ink); border-radius:14px; padding:14px 16px 12px;
+  min-height:112px; display:flex; flex-direction:column; justify-content:space-between; align-items:flex-end;
+  box-shadow:inset 0 3px 8px rgba(0,0,0,.22); margin-bottom:20px; overflow:hidden;
+}
+.trail{font-family:"DM Mono",ui-monospace,Menlo,Consolas,monospace; font-size:.95rem; color:var(--lcd-dim); min-height:1.4em; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.out{font-family:"DM Mono",ui-monospace,Menlo,Consolas,monospace; font-weight:500; font-size:2.6rem; line-height:1.1; max-width:100%; white-space:nowrap; overflow:hidden}
+.out.sm{font-size:1.9rem}
+.out.xs{font-size:1.35rem}
+.out.err{font-size:1.15rem; white-space:normal; text-align:right}
+.keys{display:grid; grid-template-columns:repeat(4,1fr); gap:12px}
+button{
+  font:inherit; font-weight:600; font-size:1.25rem; height:58px; border:0; border-radius:14px; cursor:pointer;
+  background:var(--key); color:var(--key-ink); box-shadow:0 4px 0 var(--key-edge);
+  transition:transform .06s ease, box-shadow .06s ease; -webkit-tap-highlight-color:transparent;
+}
+button.fn{background:var(--fn); box-shadow:0 4px 0 var(--fn-edge)}
+button.op{background:var(--op); color:#fff; box-shadow:0 4px 0 var(--op-edge)}
+button.eq{background:var(--eq); color:#fff; box-shadow:0 4px 0 var(--eq-edge)}
+button:active,button.press{transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.25)}
+button:focus-visible{outline:3px solid var(--lcd); outline-offset:2px}
+.hint{font-size:.78rem; text-align:center; max-width:360px; line-height:1.5; margin:0}
+@media (prefers-reduced-motion: reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<main class="calc" aria-label="Calculator">
+  <div class="screen">
+    <div class="trail" id="trail"></div>
+    <div class="out" id="out" role="status" aria-live="polite">0</div>
+  </div>
+  <div class="keys" id="keys">
+    <button class="fn" data-act="clear" aria-label="Clear all">AC</button>
+    <button class="fn" data-act="back" aria-label="Backspace">⌫</button>
+    <button class="fn" data-act="percent" aria-label="Percent">%</button>
+    <button class="op" data-act="op" data-val="/" aria-label="Divide">÷</button>
+
+    <button data-act="digit" data-val="7">7</button>
+    <button data-act="digit" data-val="8">8</button>
+    <button data-act="digit" data-val="9">9</button>
+    <button class="op" data-act="op" data-val="*" aria-label="Multiply">×</button>
+
+    <button data-act="digit" data-val="4">4</button>
+    <button data-act="digit" data-val="5">5</button>
+    <button data-act="digit" data-val="6">6</button>
+    <button class="op" data-act="op" data-val="-" aria-label="Subtract">−</button>
+
+    <button data-act="digit" data-val="1">1</button>
+    <button data-act="digit" data-val="2">2</button>
+    <button data-act="digit" data-val="3">3</button>
+    <button class="op" data-act="op" data-val="+" aria-label="Add">+</button>
+
+    <button data-act="negate" aria-label="Change sign">±</button>
+    <button data-act="digit" data-val="0">0</button>
+    <button data-act="dot" aria-label="Decimal point">.</button>
+    <button class="eq" data-act="equals" aria-label="Equals">=</button>
+  </div>
+</main>
+<p class="hint">Keyboard works too: digits, + − × ÷ (or * and /), Enter for equals, Backspace to delete, Esc to clear.</p>
+
+<script>
+(function(){
+  var out = document.getElementById('out');
+  var trail = document.getElementById('trail');
+  var SYM = {'+':'+','-':'−','*':'×','/':'÷'};
+  var cur = '0', prev = null, op = null, fresh = false, err = false, expr = '';
+
+  function fmt(s){
+    if (s.indexOf('e') !== -1) return s;
+    var neg = s[0] === '-', body = neg ? s.slice(1) : s;
+    var parts = body.split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '−' : '') + parts.join('.');
+  }
+  function calc(a, b, o){
+    a = parseFloat(a); b = parseFloat(b);
+    var r;
+    if (o === '+') r = a + b;
+    else if (o === '-') r = a - b;
+    else if (o === '*') r = a * b;
+    else { if (b === 0) return null; r = a / b; }
+    return String(parseFloat(r.toPrecision(12)));
+  }
+  function render(){
+    var text = err ? 'Cannot divide by zero' : fmt(cur);
+    out.textContent = text;
+    out.className = 'out' + (err ? ' err' : text.length > 16 ? ' xs' : text.length > 11 ? ' sm' : '');
+    trail.textContent = expr;
+  }
+  function fail(){ err = true; cur = '0'; prev = null; op = null; expr = ''; fresh = true; render(); }
+  function startEntry(){
+    if (err) clearAll();
+    if (fresh){ cur = '0'; fresh = false; if (op === null) expr = ''; }
+  }
+  function clearAll(){ cur = '0'; prev = null; op = null; fresh = false; err = false; expr = ''; render(); }
+
+  function digit(d){
+    startEntry();
+    if (cur.replace(/[-.]/g, '').length >= 14) return;
+    cur = (cur === '0') ? d : (cur === '-0' ? '-' + d : cur + d);
+    render();
+  }
+  function dot(){
+    startEntry();
+    if (cur.indexOf('.') === -1) cur += '.';
+    render();
+  }
+  function operator(o){
+    if (err) return;
+    if (op !== null && !fresh){
+      var r = calc(prev, cur, op);
+      if (r === null) return fail();
+      prev = r; cur = r;
+    } else if (op === null){
+      prev = cur;
+    }
+    op = o; fresh = true;
+    expr = fmt(prev) + ' ' + SYM[o];
+    render();
+  }
+  function equals(){
+    if (err || op === null) return;
+    var r = calc(prev, cur, op);
+    if (r === null) return fail();
+    expr = fmt(prev) + ' ' + SYM[op] + ' ' + fmt(cur) + ' =';
+    cur = r; prev = null; op = null; fresh = true;
+    render();
+  }
+  function back(){
+    if (err) return clearAll();
+    if (fresh) return;
+    cur = (cur.length > 1 && !(cur.length === 2 && cur[0] === '-')) ? cur.slice(0, -1) : '0';
+    render();
+  }
+  function percent(){
+    if (err) return;
+    cur = String(parseFloat((parseFloat(cur) / 100).toPrecision(12)));
+    render();
+  }
+  function negate(){
+    if (err) return;
+    if (cur !== '0') cur = cur[0] === '-' ? cur.slice(1) : '-' + cur;
+    render();
+  }
+
+  function run(act, val){
+    if (act === 'digit') digit(val);
+    else if (act === 'dot') dot();
+    else if (act === 'op') operator(val);
+    else if (act === 'equals') equals();
+    else if (act === 'clear') clearAll();
+    else if (act === 'back') back();
+    else if (act === 'percent') percent();
+    else if (act === 'negate') negate();
+  }
+
+  document.getElementById('keys').addEventListener('click', function(e){
+    var b = e.target.closest('button');
+    if (b) run(b.dataset.act, b.dataset.val);
+  });
+
+  function flash(sel){
+    var b = document.querySelector(sel);
+    if (!b) return;
+    b.classList.add('press');
+    setTimeout(function(){ b.classList.remove('press'); }, 110);
+  }
+  document.addEventListener('keydown', function(e){
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key, act = null, val = null, sel = null;
+    if (/^[0-9]$/.test(k)){ act = 'digit'; val = k; sel = '[data-act="digit"][data-val="' + k + '"]'; }
+    else if (k === '.' || k === ','){ act = 'dot'; sel = '[data-act="dot"]'; }
+    else if (k === '+' || k === '-' || k === '*' || k === '/'){ act = 'op'; val = k; sel = '[data-act="op"][data-val="' + k + '"]'; }
+    else if (k === 'x' || k === 'X'){ act = 'op'; val = '*'; sel = '[data-val="*"]'; }
+    else if (k === 'Enter' || k === '='){ act = 'equals'; sel = '[data-act="equals"]'; }
+    else if (k === 'Backspace'){ act = 'back'; sel = '[data-act="back"]'; }
+    else if (k === 'Escape' || k === 'Delete' || k === 'c' || k === 'C'){ act = 'clear'; sel = '[data-act="clear"]'; }
+    else if (k === '%'){ act = 'percent'; sel = '[data-act="percent"]'; }
+    if (!act) return;
+    e.preventDefault();
+    run(act, val);
+    flash(sel);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
